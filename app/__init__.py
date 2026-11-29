@@ -22,8 +22,9 @@ login_manager.login_message = "Please sign in to access researcher tools."
 
 
 def upgrade_database_schema():
-    """Create missing tables and add version metadata without rebuilding data tables."""
+    """Create missing tables, upgrade metadata, and remove obsolete participant accounts."""
     db.create_all()
+    existing_tables = set(inspect(db.engine).get_table_names())
     columns = {column["name"] for column in inspect(db.engine).get_columns("participant")}
     upgraded = False
     if "experiment_version" not in columns:
@@ -39,6 +40,8 @@ def upgrade_database_schema():
             "MAX(1, MIN(task_reward, ROUND(alternative_reward))) "
             "WHERE chosen_option IS NULL AND alternative_reward IS NOT NULL"
         )
+        if "user_account" in existing_tables:
+            connection.exec_driver_sql("DROP TABLE user_account")
     return upgraded
 
 
@@ -67,25 +70,21 @@ def create_app(test_config=None):
     login_manager.init_app(application)
 
     from . import models  # noqa: F401
-    from .accounts import accounts_bp
     from .participant import participant_bp
     from .admin import admin_bp
     from .analysis import analysis_bp
     application.register_blueprint(participant_bp)
-    application.register_blueprint(accounts_bp)
     application.register_blueprint(admin_bp)
     application.register_blueprint(analysis_bp)
 
     @login_manager.user_loader
     def load_researcher(user_id):
-        from .models import Researcher, UserAccount
+        from .models import Researcher
 
         account_type, separator, account_id = user_id.partition(":")
         try:
             if separator and account_type == "researcher":
                 return db.session.get(Researcher, int(account_id))
-            if separator and account_type == "user":
-                return db.session.get(UserAccount, int(account_id))
             return db.session.get(Researcher, int(user_id))
         except ValueError:
             return None
@@ -117,8 +116,11 @@ def create_app(test_config=None):
     @application.cli.command("init-db")
     def init_db_command():
         """Create or safely upgrade the schema and optionally initialize a researcher account."""
+        had_participant_accounts = "user_account" in inspect(db.engine).get_table_names()
         if upgrade_database_schema():
             click.echo("Upgraded existing participants as fixed_reward_v1; no records were rewritten.")
+        if had_participant_accounts:
+            click.echo("Removed legacy participant accounts, password hashes, and account links.")
         username = os.environ.get("ADMIN_USERNAME")
         password = os.environ.get("ADMIN_PASSWORD")
         if username and password:

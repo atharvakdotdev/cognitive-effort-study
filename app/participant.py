@@ -31,7 +31,6 @@ from .models import (
     NBackTask,
     Participant,
     QuizAttempt,
-    UserAccount,
     utc_now,
 )
 from .nback import generate_sequence, validate_responses
@@ -391,10 +390,6 @@ def consent():
         if participant.status == "in_progress" or researcher_debug:
             session["participant_id"] = participant.participant_id
             session.permanent = True
-            if current_user.is_authenticated and getattr(current_user, "account_type", None) == "user" and participant.status == "in_progress":
-                account = db.session.get(UserAccount, current_user.id)
-                account.participant_id = participant.participant_id
-                db.session.commit()
         else:
             session.pop("participant_id", None)
         return _redirect_for_stage(participant)

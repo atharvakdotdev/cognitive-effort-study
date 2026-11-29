@@ -13,9 +13,6 @@
     <header class="topbar">
       <a class="wordmark" href="{{ url_for('participant.welcome') }}">Cognitive Effort Study</a>
       <span class="topbar-note">Research session</span>
-      {% if current_user.is_authenticated and current_user.account_type == 'user' %}
-      <form class="account-form" method="post" action="{{ url_for('accounts.logout') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="text-button" type="submit">Sign out</button></form>
-      {% endif %}
       {% if has_participant_session and progress_stage != 'complete' %}
       <form class="withdraw-form" method="post" action="{{ url_for('participant.withdraw') }}" onsubmit="return confirm('Withdraw and remove the responses collected in this session?');">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -65,7 +62,7 @@
     </main>
     <footer class="site-footer">
       <span>Responses use a random participant code.</span>
-      <span class="footer-links"><a href="{{ url_for('accounts.login') }}">User sign in</a><a href="{{ url_for('accounts.register') }}">Create user account</a><a href="{{ url_for('admin.login') }}">Researcher sign in</a></span>
+      <span class="footer-links"><a href="{{ url_for('admin.login') }}">Researcher sign in</a></span>
     </footer>
   </div>
 </body>

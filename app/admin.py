@@ -148,8 +148,7 @@ def _prepare_debug_stage(participant, stage):
 @admin_bp.route("/login", methods=["GET", "POST"])
 def login():
     if current_user.is_authenticated:
-        destination = "admin.dashboard" if current_user.account_type == "researcher" else "participant.welcome"
-        return redirect(url_for(destination))
+        return redirect(url_for("admin.dashboard"))
     if request.method == "POST":
         username = request.form.get("username", "").strip()
         password = request.form.get("password", "")

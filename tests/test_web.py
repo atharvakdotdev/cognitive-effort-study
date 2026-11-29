@@ -4,11 +4,11 @@ import json
 import unittest
 from datetime import timedelta
 
-from sqlalchemy import text
+from sqlalchemy import inspect, text
 
 from app import create_app, db, experiment_design as design, upgrade_database_schema
 from app.demo_data import seed_demo_data
-from app.models import Choice, ImplementedOutcome, NBackResponse, NBackTask, Participant, Researcher, UserAccount, utc_now
+from app.models import Choice, ImplementedOutcome, NBackResponse, NBackTask, Participant, Researcher, utc_now
 from app.nback import target_flags
 from app.participant import _create_choice_schedule, _select_implemented_outcome
 
@@ -103,6 +103,12 @@ class WebWorkflowTests(unittest.TestCase):
         ))
         db.session.commit()
         db.session.execute(text("ALTER TABLE participant DROP COLUMN experiment_version"))
+        db.session.execute(text(
+            "CREATE TABLE user_account ("
+            "id INTEGER PRIMARY KEY, username VARCHAR(32) NOT NULL UNIQUE, "
+            "password_hash VARCHAR(255) NOT NULL, participant_id VARCHAR(32), "
+            "FOREIGN KEY(participant_id) REFERENCES participant(participant_id))"
+        ))
         db.session.commit()
         db.session.remove()
 
@@ -125,6 +131,7 @@ class WebWorkflowTests(unittest.TestCase):
         self.assertEqual(pending_main, 3)
         self.assertEqual(pending_catch, 1)
         self.assertEqual(completed, 2.5)
+        self.assertNotIn("user_account", inspect(db.engine).get_table_names())
         self.assertFalse(upgrade_database_schema())
 
     def test_existing_fixed_reward_participant_keeps_legacy_schedule(self):
@@ -177,7 +184,9 @@ class WebWorkflowTests(unittest.TestCase):
         self.assertIn(b"/static/HowTo.mp4", response.data)
         self.assertIn(b"See how the study works", response.data)
         self.assertIn(b"Explore how people make decisions when rewards, time and mental effort compete.", response.data)
-        self.assertIn(b"Mobile + desktop", response.data)
+        self.assertIn("25–35 minutes".encode(), response.data)
+        self.assertIn(b"depending on your individual response speed", response.data)
+        self.assertNotIn(b"Mobile + desktop", response.data)
         self.assertIn(b"How participation works", response.data)
         self.assertIn(b"About the research", response.data)
         self.assertIn(b'id="open-study-video"', response.data)
@@ -537,11 +546,12 @@ class WebWorkflowTests(unittest.TestCase):
         self.assertEqual(invalid_filter.status_code, 200)
         self.assertIn(b"P-STATUS-PROGRESS", invalid_filter.data)
 
-    def test_authentication_routes_do_not_apply_rate_limits(self):
-        for path in ("/account/login", "/researcher/login"):
-            for _ in range(12):
-                response = self.client.post(path, data={"username": "unknown", "password": "wrong"})
-                self.assertNotEqual(response.status_code, 429)
+    def test_researcher_authentication_route_does_not_apply_rate_limits(self):
+        for _ in range(12):
+            response = self.client.post(
+                "/researcher/login", data={"username": "unknown", "password": "wrong"}
+            )
+            self.assertNotEqual(response.status_code, 429)
 
     def test_consent_retries_are_idempotent(self):
         token = self.consent_token()
@@ -572,30 +582,14 @@ class WebWorkflowTests(unittest.TestCase):
             })
 
 
-    def test_user_account_resumes_its_session_and_cannot_open_researcher_tools(self):
-        self.assertEqual(self.client.get("/account/register").status_code, 200)
-        self.assertEqual(self.client.get("/account/login").status_code, 200)
-        response = self.client.post("/account/register", data={
-            "username": "study_user",
-            "password": "a-long-test-password",
-        })
-        self.assertEqual(response.status_code, 302)
-        self.assertEqual(self.client.get("/researcher/").status_code, 403)
-        self.post_consent({
-            "age_confirmed": "yes", "read_confirmed": "yes", "agree_confirmed": "yes"
-        })
-        account = UserAccount.query.one()
-        participant = db.session.get(Participant, account.participant_id)
-        self.assertIsNotNone(participant)
-        self.assertFalse(participant.is_test)
-        self.client.post("/account/logout")
-        response = self.client.post("/account/login", data={
-            "username": "study_user",
-            "password": "a-long-test-password",
-        })
-        self.assertEqual(response.status_code, 302)
-        resumed = self.client.get("/resume")
-        self.assertIn("/instructions", resumed.location)
+    def test_participant_account_routes_are_removed_and_landing_page_renders(self):
+        response = self.client.get("/")
+        self.assertEqual(response.status_code, 200)
+        self.assertNotIn(b"Create user account", response.data)
+        self.assertNotIn(b"Sign in to resume", response.data)
+        self.assertEqual(self.client.get("/account/register").status_code, 404)
+        self.assertEqual(self.client.get("/account/login").status_code, 404)
+        self.assertEqual(self.client.post("/account/logout").status_code, 404)
 
     def test_researcher_debug_jumps_only_through_synthetic_sessions(self):
         researcher = Researcher(username="debugger")
