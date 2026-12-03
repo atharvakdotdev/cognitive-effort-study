@@ -8,7 +8,16 @@ from sqlalchemy import inspect, text
 
 from app import create_app, db, experiment_design as design, upgrade_database_schema
 from app.demo_data import seed_demo_data
-from app.models import Choice, ImplementedOutcome, NBackResponse, NBackTask, Participant, Researcher, utc_now
+from app.models import (
+    Choice,
+    ConsentSubmission,
+    ImplementedOutcome,
+    NBackResponse,
+    NBackTask,
+    Participant,
+    Researcher,
+    utc_now,
+)
 from app.nback import target_flags
 from app.participant import _create_choice_schedule, _select_implemented_outcome
 
@@ -157,7 +166,7 @@ class WebWorkflowTests(unittest.TestCase):
     def test_demo_data_uses_all_reward_levels_and_reward_bounded_offers(self):
         self.assertEqual(seed_demo_data(), 3)
         choices = Choice.query.join(Participant).filter(Participant.is_test.is_(True)).all()
-        self.assertEqual(len(choices), 3 * 246)
+        self.assertEqual(len(choices), 3 * 150)
         main = [choice for choice in choices if not choice.is_catch]
         self.assertEqual({choice.task_reward for choice in main}, set(design.TASK_REWARDS))
         self.assertTrue(all(1 <= choice.alternative_reward <= choice.task_reward for choice in main))
@@ -165,7 +174,7 @@ class WebWorkflowTests(unittest.TestCase):
 
     def test_underage_consent_is_recorded_and_terminated(self):
         welcome = self.client.get("/")
-        self.assertIn(b"246", welcome.data)
+        self.assertIn(b"150", welcome.data)
         self.assertNotIn("25–30 min".encode(), welcome.data)
         response = self.post_consent({
             "age_confirmed": "no", "read_confirmed": "yes", "agree_confirmed": "yes"
@@ -176,6 +185,25 @@ class WebWorkflowTests(unittest.TestCase):
         self.assertEqual(participant.status, "excluded")
         with self.client.session_transaction() as browser_session:
             self.assertNotIn("participant_id", browser_session)
+
+    def test_declined_consent_creates_no_participant_or_consent_record(self):
+        for field in ("read_confirmed", "agree_confirmed"):
+            with self.subTest(field=field):
+                data = {
+                    "age_confirmed": "yes",
+                    "read_confirmed": "yes",
+                    "agree_confirmed": "yes",
+                }
+                data[field] = "no"
+                response = self.post_consent(data)
+
+                self.assertEqual(response.status_code, 200)
+                self.assertIn(b"No study responses or participant record", response.data)
+                self.assertEqual(Participant.query.count(), 0)
+                self.assertEqual(ConsentSubmission.query.count(), 0)
+                with self.client.session_transaction() as browser_session:
+                    self.assertNotIn("participant_id", browser_session)
+                    self.assertNotIn("consent_submission_token", browser_session)
 
     def test_welcome_embeds_local_study_explainer_video(self):
         response = self.client.get("/")
@@ -202,15 +230,14 @@ class WebWorkflowTests(unittest.TestCase):
         response = self.client.get("/consent")
         self.assertEqual(response.status_code, 200)
         for disclosure in (
-            "Make 246 reward choices (240 main choices and 6 catch trials)",
+            "Make 150 reward choices (144 main choices and 6 catch trials)",
             "Credits are just points used in this experiment",
             "Your decision will not affect your friendship with the researcher",
-            "use a username that does not reveal your identity",
-            "Passwords are stored securely as hashes",
+            "randomly generated participant codes",
             "Your IP address is not stored in the study database",
-            "Only the researcher, Atharva Dixit, can access the raw study data",
-            "Data will be deleted 30 days after your final submission",
-            "Usernames are excluded from research exports",
+            "retained indefinitely",
+            "withdrawal/deletion is no longer available",
+            "de-identified datasets",
             "The memory tasks may cause some mental fatigue or frustration",
             "contact.atharvak.dev@gmail.com",
         ):
@@ -277,10 +304,10 @@ class WebWorkflowTests(unittest.TestCase):
         db.session.commit()
         with self.client.session_transaction() as browser_session:
             browser_session["participant_id"] = participant.participant_id
-        self.assertEqual(Choice.query.filter_by(participant_id=participant.participant_id).count(), 246)
+        self.assertEqual(Choice.query.filter_by(participant_id=participant.participant_id).count(), 150)
         self.assertEqual(self.client.post("/withdraw").status_code, 200)
         self.assertEqual(Choice.query.filter_by(participant_id=participant.participant_id).count(), 0)
-        self.assertEqual(db.session.get(Participant, participant.participant_id).status, "withdrawn")
+        self.assertIsNone(db.session.get(Participant, participant.participant_id))
 
     def test_withdrawn_participant_can_start_a_new_session(self):
         consent_data = {
@@ -296,10 +323,10 @@ class WebWorkflowTests(unittest.TestCase):
         withdrawn = self.client.post("/withdraw")
         self.assertEqual(withdrawn.status_code, 200)
         self.assertIn(b"Start a new session", withdrawn.data)
-        self.assertEqual(Participant.query.one().status, "withdrawn")
+        self.assertEqual(Participant.query.count(), 0)
 
         with self.client.session_transaction() as browser_session:
-            browser_session["consent_submission_token"] = original_token
+            browser_session.pop("consent_submission_token", None)
         consent_page = self.client.get("/consent")
         self.assertEqual(consent_page.status_code, 200)
         self.assertIn(b"Study information and consent", consent_page.data)
@@ -310,8 +337,8 @@ class WebWorkflowTests(unittest.TestCase):
         restarted = self.client.post("/consent", data={**consent_data, "consent_submission_token": new_token})
         self.assertEqual(restarted.status_code, 302)
         self.assertIn("/instructions", restarted.location)
-        self.assertEqual(Participant.query.count(), 2)
-        self.assertEqual(db.session.get(Participant, original.participant_id).status, "withdrawn")
+        self.assertEqual(Participant.query.count(), 1)
+        self.assertIsNone(db.session.get(Participant, original.participant_id))
         self.assertNotEqual(Participant.query.order_by(Participant.created_at.desc()).first().participant_id, original.participant_id)
 
     def test_participant_cannot_skip_to_choices_and_cannot_repeat_a_trial(self):
@@ -324,7 +351,7 @@ class WebWorkflowTests(unittest.TestCase):
         self.assertEqual(choice_page.status_code, 200)
         self.assertIn(b'id="chosen-option" type="hidden" name="chosen_option"', choice_page.data)
         self.assertIn(b'role="progressbar" aria-label="Study progress"', choice_page.data)
-        self.assertNotIn(b"Choice 1 of 246", choice_page.data)
+        self.assertNotIn(b"Choice 1 of 150", choice_page.data)
         first = Choice.query.filter_by(participant_id=participant.participant_id).order_by(Choice.trial_number).first()
         response = self.client.post(f"/choice/{first.trial_number}", data={
             "chosen_option": "no_task", "response_time_ms": "1200"
@@ -639,7 +666,7 @@ class WebWorkflowTests(unittest.TestCase):
         self.assertEqual(self.client.get("/researcher/participants/P-NOT-REAL").status_code, 404)
 
     def test_login_and_csv_exports_include_expected_columns_and_exclude_synthetic(self):
-        real = Participant(participant_id="P-REAL", random_seed=1, is_test=False, current_stage="choices")
+        real = Participant(participant_id="P-REAL", random_seed=1, is_test=False, current_stage="complete", status="completed")
         synthetic = Participant(participant_id="SYNTHETIC-001", random_seed=2, is_test=True, current_stage="complete")
         db.session.add_all((real, synthetic))
         db.session.flush()
@@ -688,6 +715,34 @@ class WebWorkflowTests(unittest.TestCase):
         exported_row = next(row for row in csv.DictReader(io.StringIO(exported_choices.lstrip("\ufeff"))) if row["participant_id"] == "P-REAL")
         self.assertEqual(exported_row["alternative_reward_x"], "5")
         self.assertEqual(exported_row["task_reward_r"], "10")
+
+        public_response = self.client.get("/researcher/export/public-choices.csv")
+        self.assertEqual(public_response.status_code, 200)
+        public_header = next(csv.reader(io.StringIO(public_response.get_data(as_text=True).lstrip("\ufeff"))))
+        for omitted_column in (
+            "participant_id",
+            "randomisation_seed",
+            "quality_flags",
+            "consent_status",
+            "experiment_status",
+            "exclusion_reason",
+            "trial_timestamp",
+        ):
+            self.assertNotIn(omitted_column, public_header)
+        self.assertNotIn("SYNTHETIC-001", public_response.get_data(as_text=True))
+
+    def test_completed_participant_cannot_withdraw_and_submit_retains_participant(self):
+        participant = self.make_participant(participant_id="P-COMPLETED-WITHDRAW")
+        participant.status = "completed"
+        participant.current_stage = "complete"
+        db.session.commit()
+        with self.client.session_transaction() as browser_session:
+            browser_session["participant_id"] = participant.participant_id
+
+        response = self.client.post("/withdraw")
+
+        self.assertEqual(response.status_code, 302)
+        self.assertIsNotNone(db.session.get(Participant, participant.participant_id))
 
 
 if __name__ == "__main__":

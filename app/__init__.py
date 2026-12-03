@@ -94,6 +94,7 @@ def create_app(test_config=None):
         from flask import current_app, session
         from flask_login import current_user
         from .models import Participant
+        from . import experiment_design as design
 
         is_researcher = (
             current_user.is_authenticated
@@ -104,6 +105,13 @@ def create_app(test_config=None):
             db.session.get(Participant, session.get("participant_id"))
             if researcher_debug else None
         )
+        main_trial_count = (
+            len(design.TASK_REWARDS)
+            * len(design.ENABLED_N_BACK_LEVELS)
+            * len(design.DURATIONS_MINUTES)
+            * design.CHOICES_PER_CONDITION
+        )
+        catch_trial_count = sum(design.CATCH_TRIALS.values())
 
         return {
             "has_participant_session": bool(session.get("participant_id")),
@@ -111,6 +119,10 @@ def create_app(test_config=None):
             "is_researcher": is_researcher,
             "researcher_debug": researcher_debug and bool(debug_participant and debug_participant.is_test),
             "debug_participant": debug_participant if debug_participant and debug_participant.is_test else None,
+            "choices_per_condition": design.CHOICES_PER_CONDITION,
+            "main_trial_count": main_trial_count,
+            "catch_trial_count": catch_trial_count,
+            "total_trial_count": main_trial_count + catch_trial_count,
         }
 
     @application.cli.command("init-db")

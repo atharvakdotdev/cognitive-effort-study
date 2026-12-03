@@ -8,7 +8,7 @@
   </div>
   <div class="section-heading"><h2>Data exports</h2><p>CSV files contain real sessions only. Synthetic demo records are never included.</p></div>
   <div class="export-links">
-    <a href="{{ url_for('admin.export_participants') }}">Participants CSV</a><a href="{{ url_for('admin.export_choices') }}">Choices CSV</a><a href="{{ url_for('admin.export_nback_responses') }}">N-back responses CSV</a><a href="{{ url_for('admin.export_effort_ratings') }}">Effort ratings CSV</a><a href="{{ url_for('admin.export_implemented_outcomes') }}">Implemented outcomes CSV</a>
+    <a href="{{ url_for('admin.export_participants') }}">Participants CSV</a><a href="{{ url_for('admin.export_choices') }}">Choices CSV</a><a href="{{ url_for('admin.export_nback_responses') }}">N-back responses CSV</a><a href="{{ url_for('admin.export_effort_ratings') }}">Effort ratings CSV</a><a href="{{ url_for('admin.export_implemented_outcomes') }}">Implemented outcomes CSV</a><a href="{{ url_for('admin.export_public_choices') }}">Public-safe choices CSV</a>
   </div>
   <div class="section-heading"><h2>Sessions</h2><p>Synthetic records are labelled and kept separate from research exports.</p></div>
   <form class="session-filter" method="get" action="{{ url_for('admin.dashboard') }}">

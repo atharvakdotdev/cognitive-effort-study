@@ -17,7 +17,7 @@ class ExperimentScheduleTests(unittest.TestCase):
     def setUp(self):
         self.schedule = build_trial_schedule(random.Random(41))
 
-    def test_schedule_has_48_conditions_five_choices_each_and_six_catches(self):
+    def test_schedule_has_48_conditions_three_choices_each_and_six_catches(self):
         main_trials = [trial for trial in self.schedule if not trial["is_catch"]]
         catches = [trial for trial in self.schedule if trial["is_catch"]]
         counts = Counter(trial["condition_id"] for trial in main_trials)
@@ -25,9 +25,9 @@ class ExperimentScheduleTests(unittest.TestCase):
 
         self.assertEqual(len(counts), expected_conditions)
         self.assertEqual(set(counts.values()), {design.CHOICES_PER_CONDITION})
-        self.assertEqual(len(main_trials), 240)
+        self.assertEqual(len(main_trials), 144)
         self.assertEqual(len(catches), 6)
-        self.assertEqual(len(self.schedule), 246)
+        self.assertEqual(len(self.schedule), 150)
         self.assertEqual(Counter(trial["catch_type"] for trial in catches), {"dominated": 3, "trivial": 3})
         actual_combinations = {
             (trial["reward"], trial["level"], trial["duration"])

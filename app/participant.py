@@ -350,6 +350,10 @@ def consent():
         age_eligible = request.form.get("age_confirmed") == "yes"
         has_read = request.form.get("read_confirmed") == "yes"
         voluntary = request.form.get("agree_confirmed") == "yes"
+        if not researcher_debug and not (has_read and voluntary):
+            session.pop("participant_id", None)
+            session.pop("consent_submission_token", None)
+            return render_template("withdrawn.html", progress_stage="consent")
         seed = secrets.randbits(32)
         is_test = current_app.config.get("EXPERIMENT_TEST_MODE", False)
         if researcher_debug:
@@ -873,6 +877,7 @@ def withdraw():
     if participant.status != "in_progress" or participant.current_stage == "complete":
         return _redirect_for_stage(participant)
     participant_id = participant.participant_id
+    ConsentSubmission.query.filter_by(participant_id=participant_id).delete(synchronize_session=False)
     NBackResponse.query.filter_by(participant_id=participant_id).delete(synchronize_session=False)
     EffortRating.query.filter_by(participant_id=participant_id).delete(synchronize_session=False)
     NBackTask.query.filter_by(participant_id=participant_id).delete(synchronize_session=False)
@@ -881,9 +886,7 @@ def withdraw():
     QuizAttempt.query.filter_by(participant_id=participant_id).delete(synchronize_session=False)
     BrowserEvent.query.filter_by(participant_id=participant_id).delete(synchronize_session=False)
     DebriefResponse.query.filter_by(participant_id=participant_id).delete(synchronize_session=False)
-    participant.status = "withdrawn"
-    participant.current_stage = "withdrawn"
-    participant.quality_flags = "[]"
+    db.session.delete(participant)
     db.session.commit()
     session.pop("participant_id", None)
     session.pop("consent_submission_token", None)

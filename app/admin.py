@@ -347,3 +347,42 @@ def export_implemented_outcomes():
     headers = ["participant_id", "selected_trial_number", "condition_id", "task_reward_r", "n_back_level", "duration_minutes", "chosen_option", "task_selected", "credits_awarded", "task_completed", "selected_at", "task_completed_at"]
     values = ([row.participant_id, row.choice.trial_number, row.choice.condition_id, int(row.choice.task_reward), row.choice.n_back_level, row.choice.duration_minutes, row.chosen_option, row.task_selected, int(row.credits_awarded) if row.choice.participant.experiment_version == "variable_reward_v2" else row.credits_awarded, row.task_completed, _iso(row.selected_at), _iso(row.task_completed_at)] for row in rows)
     return _csv_download("implemented_outcomes.csv", headers, values)
+
+
+@admin_bp.get("/export/public-choices.csv")
+@researcher_required
+def export_public_choices():
+    rows = Choice.query.join(Participant).filter(
+        Participant.is_test.is_(False),
+        Participant.status == "completed",
+    ).order_by(Choice.trial_number).all()
+    headers = [
+        "trial_number",
+        "condition_id",
+        "n_back_level",
+        "duration_minutes",
+        "alternative_reward_x",
+        "task_reward_r",
+        "chosen_option",
+        "task_selected",
+        "is_catch_trial",
+        "catch_type",
+        "response_time_ms",
+    ]
+    values = (
+        [
+            row.trial_number,
+            row.condition_id,
+            row.n_back_level,
+            row.duration_minutes,
+            int(row.alternative_reward) if row.alternative_reward is not None else "",
+            int(row.task_reward),
+            row.chosen_option,
+            row.task_selected,
+            row.is_catch,
+            row.catch_type or "",
+            row.response_time_ms,
+        ]
+        for row in rows
+    )
+    return _csv_download("public_choices.csv", headers, values)

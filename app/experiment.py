@@ -31,7 +31,11 @@ def build_trial_schedule(
 ) -> list[dict[str, Any]]:
     """Build a dispersed schedule of main and control trials."""
     if choices_per_condition is None:
-        choices_per_condition = design.CHOICES_PER_CONDITION
+        choices_per_condition = (
+            design.LEGACY_CHOICES_PER_CONDITION
+            if legacy_condition_ids
+            else design.CHOICES_PER_CONDITION
+        )
     if choices_per_condition < 1:
         raise ValueError("choices_per_condition must be positive")
     if not task_rewards or any(reward <= 0 for reward in task_rewards):
