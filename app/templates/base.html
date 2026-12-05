@@ -13,6 +13,9 @@
     <header class="topbar">
       <a class="wordmark" href="{{ url_for('participant.welcome') }}">Cognitive Effort Study</a>
       <span class="topbar-note">Research session</span>
+      <nav class="site-nav" aria-label="Main navigation">
+        <a href="{{ url_for('participant.research') }}">Research</a>
+      </nav>
       {% if has_participant_session and progress_stage != 'complete' %}
       <form class="withdraw-form" method="post" action="{{ url_for('participant.withdraw') }}" onsubmit="return confirm('Withdraw and remove the responses collected in this session?');">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

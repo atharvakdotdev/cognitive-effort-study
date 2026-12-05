@@ -322,6 +322,11 @@ def welcome():
     return render_template("welcome.html", progress_stage="welcome")
 
 
+@participant_bp.get("/research")
+def research():
+    return render_template("research.html", progress_stage="welcome")
+
+
 @participant_bp.route("/consent", methods=["GET", "POST"])
 def consent():
     participant = current_participant()

@@ -209,6 +209,10 @@ class WebWorkflowTests(unittest.TestCase):
         response = self.client.get("/")
 
         self.assertEqual(response.status_code, 200)
+        self.assertIn(b'<nav class="site-nav" aria-label="Main navigation">', response.data)
+        self.assertIn(b'href="/research">Research</a>', response.data)
+        self.assertIn(b"Explore the mathematical models behind the study and see how different approaches perform in predicting human decisions.", response.data)
+        self.assertIn(b'href="/research">Explore the research', response.data)
         self.assertIn(b"/static/HowTo.mp4", response.data)
         self.assertIn(b"See how the study works", response.data)
         self.assertIn(b"Explore how people make decisions when rewards, time and mental effort compete.", response.data)
@@ -225,6 +229,62 @@ class WebWorkflowTests(unittest.TestCase):
         self.assertEqual(video.status_code, 200)
         self.assertTrue(video.mimetype.startswith("video/"))
         video.close()
+
+    def test_research_page_renders_models_results_and_preliminary_aggregates(self):
+        response = self.client.get("/research")
+        response_text = response.get_data(as_text=True)
+
+        self.assertEqual(response.status_code, 200)
+        for content in (
+            "Modelling Cognitive Effort and Decision-Making",
+            "Three competing mathematical models exploring how reward, cognitive effort and task duration relate to human decision-making.",
+            "z = a + bR + cT + dE + eX",
+            "z = a + bR + cT + dE + eX + fTE",
+            "z = c + dSV + eX",
+            "SV = R",
+            "P(Task) = σ(z)",
+            "62.31%",
+            "5539.51",
+            "62.62%",
+            "5555.76",
+            "62.89%",
+            "5585.53",
+            "5541.51",
+            "5605.45",
+            "60.99%",
+            "60.97%",
+            "61.46%",
+            "60.74%",
+            "0.653019",
+            "0.661496",
+            "0.652367",
+            "0.661895",
+            "0.234273",
+            "0.648738",
+            "0.667852",
+            "0.236998",
+            "0.644644",
+            "0.668466",
+            "0.237309",
+            "0.641685",
+            "0.668729",
+            "0.237191",
+            "Preferred by AIC",
+            "0.5 probability threshold",
+            "Preliminary analysis results",
+            "Completed participants",
+            "4,320",
+            "43.5%",
+            "Each completed participant answered 240 regular trials (mean 240; SD 0).",
+            "M1, the linear model, achieved the lowest AIC and BIC, indicating the best balance between model fit and complexity.",
+            "Participant-level cross-validation also favoured M1 on AUC, log loss and Brier score, although M4 and M5 achieved slightly higher classification accuracy.",
+            "These preliminary findings suggest that the linear model currently provides the strongest overall predictive performance among the five candidates.",
+            "However, the analysis is based on 18 completed participants, so further data collection and validation are needed before drawing stronger conclusions.",
+        ):
+            self.assertIn(content, response_text)
+        self.assertNotIn("β", response_text)
+        self.assertNotIn("participant_id", response_text)
+        self.assertEqual(Participant.query.count(), 0)
 
     def test_consent_discloses_rewards_voluntariness_privacy_retention_and_contact(self):
         response = self.client.get("/consent")

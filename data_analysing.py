@@ -13,14 +13,12 @@ from sklearn.metrics import (
 )
 from sklearn.model_selection import GroupKFold
 
-
 # ============================================================
 # 1. LOAD AND PREPARE DATA
 # ============================================================
 
 df = pd.read_csv("study_data/choices.csv")
 
-# Convert catch-trial column safely
 df["is_catch_trial"] = (
     df["is_catch_trial"]
     .astype(str)
@@ -32,6 +30,17 @@ df["is_catch_trial"] = (
 data = df[
     (~df["is_catch_trial"]) &
     (df["chosen_option"].notna())
+].copy()
+
+# Identify participants with exactly 240 answered regular trials
+participant_counts = data.groupby("participant_id").size()
+
+completed_participants = participant_counts[
+    participant_counts == 240
+].index
+
+data = data[
+    data["participant_id"].isin(completed_participants)
 ].copy()
 
 # Binary outcome: 1 = task selected, 0 = no-task selected
@@ -50,7 +59,6 @@ data["X"] = pd.to_numeric(data["alternative_reward_x"])
 
 data = data.dropna(subset=["y", "R", "T", "E", "X"])
 
-# Remove invalid values
 data = data[
     (data["T"] > 0) &
     (data["R"] >= 0) &
@@ -58,13 +66,12 @@ data = data[
     (data["E"] >= 0)
 ].copy()
 
-print("Participants:", data["participant_id"].nunique())
+print("Completed participants:", data["participant_id"].nunique())
 print("Answered regular trials:", len(data))
 print("Task selection rate:", round(data["y"].mean(), 3))
 
 print("\nTrials per participant:")
 print(data.groupby("participant_id").size().describe())
-
 
 # ============================================================
 # 2. ARRAYS

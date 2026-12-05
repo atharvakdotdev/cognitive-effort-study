@@ -1,0 +1,99 @@
+{% extends 'base.html' %}
+{% block title %}Research | Cognitive Effort Study{% endblock %}
+{% block content %}
+<article class="research-page">
+  <header class="research-heading">
+    <p class="eyebrow">Preliminary model analysis</p>
+    <h1>Modelling Cognitive Effort and Decision-Making</h1>
+    <p class="lede">Three competing mathematical models exploring how reward, cognitive effort and task duration relate to human decision-making.</p>
+  </header>
+
+  <section class="research-section" aria-labelledby="models-title">
+    <h2 id="models-title">Three competing models</h2>
+    <div class="model-list">
+      <article class="model-card">
+        <h3>M1 <span>Linear Model</span></h3>
+        <p class="equation" role="math" aria-label="z equals a plus b times R plus c times T plus d times E plus e times X">
+          z = a + bR + cT + dE + eX
+        </p>
+      </article>
+      <article class="model-card">
+        <h3>M2 <span>Interaction Model</span></h3>
+        <p class="equation" role="math" aria-label="z equals a plus b times R plus c times T plus d times E plus e times X plus f times T times E">
+          z = a + bR + cT + dE + eX + fTE
+        </p>
+      </article>
+      <article class="model-card">
+        <h3>M3 <span>Nonlinear Subjective Value Model</span></h3>
+        <p class="equation" role="math" aria-label="Subjective value equals R minus T to the power q times a plus b times E to the power p">
+          SV = R − T<sup>q</sup>(a + bE<sup>p</sup>)
+        </p>
+        <p class="equation equation--secondary" role="math" aria-label="z equals c plus d times subjective value plus e times X">
+          z = c + dSV + eX
+        </p>
+      </article>
+    </div>
+    <p class="probability-equation equation" role="math" aria-label="Probability of task equals the logistic sigmoid of z">
+      P(Task) = σ(z)
+    </p>
+    <dl class="variable-key">
+      <div><dt>R</dt><dd>Task reward</dd></div>
+      <div><dt>T</dt><dd>Task duration</dd></div>
+      <div><dt>E</dt><dd>Cognitive effort (N-back level)</dd></div>
+      <div><dt>X</dt><dd>Alternative reward</dd></div>
+      <div><dt>SV</dt><dd>Subjective value</dd></div>
+      <div><dt>σ</dt><dd>Logistic sigmoid function</dd></div>
+    </dl>
+  </section>
+
+  <section class="research-section" aria-labelledby="comparison-title">
+    <h2 id="comparison-title">Model comparison</h2>
+    <p class="section-intro">In-sample performance on answered regular trials. M1–M3 are featured above; M4 and M5 are additional candidates evaluated in the analysis.</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Model</th><th>Accuracy</th><th>AIC</th></tr></thead>
+        <tbody>
+          <tr class="preferred-model"><th scope="row">M1</th><td>62.31%</td><td>5539.51 <span class="model-badge">Preferred by AIC</span></td></tr>
+          <tr><th scope="row">M2</th><td>62.31%</td><td>5541.51</td></tr>
+          <tr><th scope="row">M3</th><td>62.62%</td><td>5555.76</td></tr>
+          <tr><th scope="row">M5</th><td>62.89%</td><td>5585.53</td></tr>
+          <tr><th scope="row">M4</th><td>62.66%</td><td>5605.45</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="research-note">Accuracy is the share of correct predictions using a 0.5 probability threshold. Lower AIC indicates a better balance between model fit and complexity. M1 is preferred by AIC; M5 has the highest in-sample accuracy.</p>
+    <h3 class="research-subheading">Participant-level cross-validation</h3>
+    <p class="section-intro">Mean results when entire participants are held out during validation.</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Model</th><th>Accuracy</th><th>AUC</th><th>Log loss</th><th>Brier score</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">M1</th><td>60.99%</td><td>0.653019</td><td>0.661496</td><td>0.234117</td></tr>
+          <tr><th scope="row">M2</th><td>60.97%</td><td>0.652367</td><td>0.661895</td><td>0.234273</td></tr>
+          <tr><th scope="row">M5</th><td>61.46%</td><td>0.648738</td><td>0.667852</td><td>0.236998</td></tr>
+          <tr><th scope="row">M4</th><td>61.46%</td><td>0.644644</td><td>0.668466</td><td>0.237309</td></tr>
+          <tr><th scope="row">M3</th><td>60.74%</td><td>0.641685</td><td>0.668729</td><td>0.237191</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="research-note">Among the five candidates, M5 and M4 have the highest cross-validation accuracy, while M1 has the lowest cross-validation log loss.</p>
+  </section>
+
+  <section class="research-section" aria-labelledby="preliminary-results-title">
+    <h2 id="preliminary-results-title">Preliminary analysis results</h2>
+    <dl class="research-statistics">
+      <div><dt>Completed participants</dt><dd>18</dd></div>
+      <div><dt>Answered regular trials</dt><dd>4,320</dd></div>
+      <div><dt>Task selection rate</dt><dd>43.5%</dd></div>
+    </dl>
+    <p class="research-note">Each completed participant answered 240 regular trials (mean 240; SD 0).</p>
+  </section>
+
+  <section class="research-conclusion" aria-labelledby="conclusion-title">
+    <h2 id="conclusion-title">Conclusion</h2>
+    <p>Five candidate models were compared to investigate how reward, cognitive effort, task duration and alternative reward relate to task selection.</p>
+    <p>M1, the linear model, achieved the lowest AIC and BIC, indicating the best balance between model fit and complexity. Participant-level cross-validation also favoured M1 on AUC, log loss and Brier score, although M4 and M5 achieved slightly higher classification accuracy.</p>
+    <p>These preliminary findings suggest that the linear model currently provides the strongest overall predictive performance among the five candidates. However, the analysis is based on 18 completed participants, so further data collection and validation are needed before drawing stronger conclusions.</p>
+  </section>
+</article>
+{% endblock %}
